@@ -13,6 +13,7 @@ prisma/dev.db-journal
 prisma/pre-catalog-import.db
 public/uploads/*
 !public/uploads/.gitkeep
+!public/uploads/brand/
 _legacy_static_prototype
 prisma/*.db
 prisma/*.db-*

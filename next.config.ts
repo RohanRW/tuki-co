@@ -10,6 +10,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   serverExternalPackages: ['sharp'],
+  // The /api/media route reads files from disk, so bundle the committed uploads (logos) with it on Vercel.
+  outputFileTracingIncludes: {
+    '/api/media/[...key]': ['./public/uploads/**/*'],
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     localPatterns: [

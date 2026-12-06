@@ -8,20 +8,19 @@
 
 ## 2. Production Deployment on Vercel + PostgreSQL + Object Storage
 
-### Step A — Switch Prisma Schema to PostgreSQL
-1. Provision a managed PostgreSQL database (Vercel Postgres, Neon, Supabase, or RDS).
-2. Copy the PostgreSQL schema mirror into place before deploying migrations:
-   ```bash
-   cp prisma/schema.postgresql.prisma prisma/schema.prisma
+### Step A — PostgreSQL database
+Local development keeps using SQLite (`prisma/schema.prisma`). Production uses the identical PostgreSQL
+mirror (`prisma/schema.postgresql.prisma`); `vercel.json` already builds against it, so nothing needs to be copied.
+
+1. Create a PostgreSQL database (Vercel → Storage → Neon is easiest; Supabase or any managed Postgres works).
+2. Create the tables and load the starter content once, from your own computer (PowerShell):
+   ```powershell
+   $env:DATABASE_URL="postgresql://...your direct (non-pooled) connection string..."
+   pnpm db:setup:postgres
+   Remove-Item Env:DATABASE_URL
    ```
-3. Run migrations against your production `DATABASE_URL`:
-   ```bash
-   npx prisma migrate deploy
-   ```
-4. Optionally run initial seed once:
-   ```bash
-   pnpm db:seed
-   ```
+   This creates the tables, seeds settings/admin users/shipping zones, imports the catalog, and then
+   switches your local Prisma client back to SQLite. It is safe to run again.
 
 ### Step B — Configure Persistent Object Storage (Cloudinary or S3 / Cloudflare R2)
 Local disk writes are automatically blocked when `NODE_ENV=production` unless `ALLOW_LOCAL_UPLOADS_IN_PROD=true` is explicitly set for local preview builds.
