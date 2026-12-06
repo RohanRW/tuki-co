@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 36 44% 97%;
+    --foreground: 28 8% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 28 8% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 28 8% 14%;
+    --primary: 9 60% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 33 38% 94%;
+    --secondary-foreground: 28 8% 14%;
+    --muted: 33 38% 94%;
+    --muted-foreground: 28 9% 39%;
+    --accent: 9 60% 60%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 33 29% 86%;
+    --input: 33 29% 86%;
+    --ring: 9 60% 60%;
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-terracotta-soft text-ink;
+  }
+}
+
+@layer utilities {
+  /* Horizontal scroll rows (chips, thumbnails) without a visible scrollbar. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.admin-surface {
+  --background: 210 20% 98%;
+  --foreground: 222 47% 11%;
+  --primary: 222 47% 11%;
+  --primary-foreground: 210 40% 98%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: 9 60% 60%;
+}

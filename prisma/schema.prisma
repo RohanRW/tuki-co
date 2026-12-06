@@ -1,0 +1,461 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Role
+model Role {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  slug        String      @unique
+  description String      @default("")
+  permissions String      @default("[]") // JSON string array of PermissionKey
+  isSystem    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  users       AdminUser[]
+}
+
+// 2. AdminUser
+model AdminUser {
+  id           String              @id @default(cuid())
+  name         String
+  email        String              @unique
+  passwordHash String
+  roleId       String
+  role         Role                @relation(fields: [roleId], references: [id])
+  isActive     Boolean             @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  movements    InventoryMovement[]
+  orderHistory OrderStatusHistory[]
+  mediaAssets  MediaAsset[]
+  auditLogs    AuditLog[]
+  payments     Payment[]
+
+  @@index([roleId])
+}
+
+// 3. Category
+model Category {
+  id              String     @id @default(cuid())
+  name            String
+  slug            String     @unique
+  parentId        String?
+  parent          Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children        Category[] @relation("CategoryTree")
+  description     String     @default("")
+  imageUrl        String?
+  displayPosition Int        @default(0)
+  isActive        Boolean    @default(true)
+  showInNav       Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  products        Product[]
+
+  @@index([parentId])
+  @@index([isActive, displayPosition])
+}
+
+// 4. Product
+model Product {
+  id              String           @id @default(cuid())
+  productCode     String           @unique
+  name            String
+  slug            String           @unique
+  description     String           @default("")
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id])
+  regularPrice    Int // Stored in minor units (paisa: 1 BDT = 100)
+  salePrice       Int? // Optional discounted price in minor units
+  isNewArrival    Boolean          @default(false)
+  isBestSeller    Boolean          @default(false)
+  isPublished     Boolean          @default(true)
+  gender          String           @default("UNISEX") // BOY | GIRL | UNISEX (unisex shows under both filters)
+  salesCount      Int              @default(0)
+  sizeGuide       String? // Optional markdown/JSON size chart
+  seoTitle        String?
+  seoDescription  String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  variants        ProductVariant[]
+  images          ProductImage[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+
+  @@index([categoryId, isPublished])
+  @@index([isPublished, isNewArrival])
+  @@index([isPublished, isBestSeller])
+  @@index([isPublished, gender])
+}
+
+// 5. ProductVariant
+model ProductVariant {
+  id            String              @id @default(cuid())
+  productId     String
+  product       Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku           String              @unique
+  size          String?
+  colorName     String?
+  colorHex      String?
+  optionKey     String // Canonical e.g. "size=2-3Y|color=Terracotta" or "default"
+  stock         Int                 @default(0)
+  reservedStock Int                 @default(0)
+  priceOverride Int? // Optional override in minor units
+  isDefault     Boolean             @default(false)
+  isActive      Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  movements     InventoryMovement[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+
+  @@unique([productId, optionKey])
+  @@index([productId, isActive])
+}
+
+// 6. ProductImage
+model ProductImage {
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url             String
+  altText         String   @default("")
+  colorName       String? // Optional color association to auto-switch gallery
+  displayPosition Int      @default(0)
+  isPrimary       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([productId, displayPosition])
+}
+
+// 7. InventoryMovement
+model InventoryMovement {
+  id            String         @id @default(cuid())
+  variantId     String
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  delta         Int // Positive for additions, negative for deductions
+  previousStock Int
+  newStock      Int
+  type          String // RESTOCK | SALE | RETURN | ADJUSTMENT | MANUAL
+  reason        String         @default("")
+  referenceType String? // ORDER | ADMIN | SEED
+  referenceId   String?
+  adminUserId   String?
+  adminUser     AdminUser?     @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+
+  @@index([variantId, createdAt])
+  @@index([referenceId])
+}
+
+// 8. Cart
+model Cart {
+  id             String        @id @default(cuid())
+  token          String        @unique
+  shippingZoneId String?
+  shippingZone   ShippingZone? @relation(fields: [shippingZoneId], references: [id], onDelete: SetNull)
+  city           String?
+  items          CartItem[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+// 9. CartItem
+model CartItem {
+  id        String         @id @default(cuid())
+  cartId    String
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int            @default(1)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([cartId, variantId])
+  @@index([cartId])
+}
+
+// 10. Customer
+model Customer {
+  id                String   @id @default(cuid())
+  fullName          String
+  phone             String   @unique // Normalized +8801XXXXXXXXX
+  whatsappNumber    String?
+  email             String?
+  defaultAddress    String?
+  defaultCity       String?
+  notes             String   @default("")
+  totalOrdersCount  Int      @default(0)
+  totalSpentMinor   Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  orders            Order[]
+}
+
+// 11. Order
+model Order {
+  id                  String               @id @default(cuid())
+  orderReference      String               @unique // e.g. TK-2026-000001
+  idempotencyKey      String?              @unique
+  customerId          String
+  customer            Customer             @relation(fields: [customerId], references: [id])
+  fullName            String
+  phone               String // Normalized +8801XXXXXXXXX
+  whatsappNumber      String
+  whatsappSameAsPhone Boolean              @default(true)
+  address             String
+  city                String
+  email               String?
+  note                String?
+  shippingZoneId      String?
+  shippingZone        ShippingZone?        @relation(fields: [shippingZoneId], references: [id], onDelete: SetNull)
+  shippingZoneName    String
+  subtotalMinor       Int
+  deliveryChargeMinor Int
+  discountMinor       Int                  @default(0)
+  totalMinor          Int
+  status              String               @default("PENDING") // PENDING | CONFIRMED | PROCESSING | SHIPPED | DELIVERED | CANCELLED | RETURNED
+  paymentStatus       String               @default("PENDING") // PENDING | PAID | FAILED | REFUNDED
+  paymentMethod       String               @default("CASH_ON_DELIVERY")
+  adminNote           String?
+  trackingNumber      String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  items               OrderItem[]
+  statusHistory       OrderStatusHistory[]
+  payments            Payment[]
+
+  @@index([customerId])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+// 12. OrderItem (Preserves historical snapshot of product & variant at checkout time)
+model OrderItem {
+  id               String          @id @default(cuid())
+  orderId          String
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String?
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId        String?
+  variant          ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  productName      String
+  productCode      String
+  variantSku       String
+  size             String?
+  colorName        String?
+  colorHex         String?
+  imageUrl         String?
+  unitRegularPrice Int
+  unitPrice        Int
+  quantity         Int
+  lineTotal        Int
+
+  @@index([orderId])
+}
+
+// 13. OrderStatusHistory
+model OrderStatusHistory {
+  id             String     @id @default(cuid())
+  orderId        String
+  order          Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  previousStatus String?
+  newStatus      String
+  note           String     @default("")
+  changedById    String?
+  changedBy      AdminUser? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime   @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// 14. HeroSlide
+model HeroSlide {
+  id              String    @id @default(cuid())
+  title           String
+  subtitle        String    @default("")
+  ctaLabel        String    @default("Shop Tuki & Co.")
+  ctaHref         String    @default("/shop")
+  imageUrl        String
+  mobileImageUrl  String?
+  alignment       String    @default("left") // left | center
+  displayPosition Int       @default(0)
+  isActive        Boolean   @default(true)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([isActive, displayPosition])
+}
+
+// 15. HomepageSection
+model HomepageSection {
+  id              String   @id @default(cuid())
+  key             String   @unique // announcement | hero | categories | new_arrivals | promo_banner | best_sellers | brand_intro
+  title           String
+  subtitle        String   @default("")
+  ctaLabel        String?
+  ctaHref         String?
+  imageUrl        String?
+  configJson      String   @default("{}") // JSON string e.g. {"limit":4}
+  displayPosition Int      @default(0)
+  isEnabled       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([isEnabled, displayPosition])
+}
+
+// 16. PromotionalBanner
+model PromotionalBanner {
+  id              String    @id @default(cuid())
+  title           String
+  subtitle        String    @default("")
+  badgeText       String?
+  ctaLabel        String    @default("Explore Offer")
+  ctaHref         String    @default("/shop")
+  imageUrl        String
+  placement       String    @default("HOMEPAGE_MID") // HOMEPAGE_MID | SHOP_TOP | CATEGORY_TOP
+  backgroundColor String    @default("#F5EFE8")
+  displayPosition Int       @default(0)
+  isActive        Boolean   @default(true)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([isActive, placement, displayPosition])
+}
+
+// 17. SiteSettings
+model SiteSettings {
+  id                      String   @id @default("default")
+  brandName               String   @default("Tuki & Co.")
+  tagline                 String   @default("Everyday essentials for little adventures.")
+  logoUrl                 String   @default("/uploads/brand/logo-horizontal.png")
+  logoStackedUrl          String   @default("/uploads/brand/logo-stacked.png")
+  logoMarkUrl             String   @default("/uploads/brand/logo-mark.png")
+  announcementText        String   @default("Complimentary delivery in Dhaka on orders over ৳ 3,000 • Cash on Delivery across Bangladesh")
+  announcementHref        String?  @default("/shop")
+  announcementActive      Boolean  @default(true)
+  contactPhone            String   @default("+8801711000000")
+  contactWhatsapp         String   @default("+8801711000000")
+  contactEmail            String   @default("hello@tukiandco.com")
+  storeAddress            String   @default("House 18, Road 11, Banani, Dhaka 1213, Bangladesh")
+  openingHours            String   @default("Saturday – Thursday, 10:00 AM – 8:00 PM")
+  facebookUrl             String   @default("https://facebook.com")
+  instagramUrl            String   @default("https://instagram.com")
+  youtubeUrl              String   @default("https://youtube.com")
+  footerDescription       String   @default("Everyday essentials for little adventures—thoughtfully designed for comfort, play and growing up.")
+  brandStoryTitle         String   @default("About Tuki & Co.")
+  brandStoryBody          String   @default("Thoughtful clothing, comfortable footwear and timeless toys for growing little ones.")
+  brandStoryFullContent   String   @default("")
+  brandStoryImageUrl      String?
+  orderPrefix             String   @default("TK")
+  currencyCode            String   @default("BDT")
+  currencySymbol          String   @default("৳")
+  privacyPolicyContent    String   @default("")
+  termsPolicyContent      String   @default("")
+  shippingPolicyContent   String   @default("")
+  defaultSizeGuideContent String   @default("")
+  seoDefaultTitle         String   @default("Tuki & Co. | Premium Children's Lifestyle Brand in Bangladesh")
+  seoDefaultDescription   String   @default("Thoughtful children's clothing, comfortable footwear, and heirloom toys crafted for growing little ones across Bangladesh.")
+  updatedAt               DateTime @updatedAt
+}
+
+// 18. ShippingZone
+model ShippingZone {
+  id                    String   @id @default(cuid())
+  name                  String   @unique
+  description           String   @default("")
+  citiesJson            String   @default("[]") // JSON array of Bangladesh cities/districts
+  chargeMinor           Int
+  freeShippingThreshold Int? // Minor units; null = no automatic free threshold
+  estimatedDays         String   @default("2–3 business days")
+  displayPosition       Int      @default(0)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  carts                 Cart[]
+  orders                Order[]
+
+  @@index([isActive, displayPosition])
+}
+
+// 19. MediaAsset
+model MediaAsset {
+  id           String     @id @default(cuid())
+  fileName     String
+  originalName String
+  storageKey   String     @unique
+  provider     String     @default("local") // local | cloudinary | s3
+  url          String
+  mediumUrl    String?
+  thumbnailUrl String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  altText      String     @default("")
+  folder       String     @default("general")
+  uploadedById String?
+  uploadedBy   AdminUser? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([folder, createdAt])
+}
+
+// 20. AuditLog
+model AuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  adminEmail  String     @default("system")
+  action      String
+  entityType  String
+  entityId    String?
+  summary     String
+  beforeJson  String?
+  afterJson   String?
+  ipAddress   String?
+  createdAt   DateTime   @default(now())
+
+  @@index([entityType, entityId])
+  @@index([adminUserId, createdAt])
+  @@index([createdAt])
+}
+
+// 21. Payment
+model Payment {
+  id           String     @id @default(cuid())
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method       String     @default("CASH_ON_DELIVERY")
+  status       String     @default("PENDING") // PENDING | PAID | FAILED | REFUNDED
+  amountMinor  Int
+  reference    String?
+  note         String?
+  receivedById String?
+  receivedBy   AdminUser? @relation(fields: [receivedById], references: [id], onDelete: SetNull)
+  paidAt       DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([orderId])
+}
+
+// Sequential order reference generator table (atomic increment inside transaction)
+model OrderCounter {
+  year    Int @id
+  lastSeq Int @default(0)
+}
