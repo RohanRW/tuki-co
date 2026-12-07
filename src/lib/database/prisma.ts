@@ -5,10 +5,15 @@ const globalForPrisma = globalThis as unknown as {
   sqliteTuned: boolean | undefined;
 };
 
+// Vercel/Neon integrations may expose the connection under different names; use the first one set.
+const databaseUrl =
+  process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL || process.env.POSTGRES_URL || undefined;
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+    ...(databaseUrl ? { datasourceUrl: databaseUrl } : {}),
   });
 
 if (process.env.NODE_ENV !== 'production') {
