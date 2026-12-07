@@ -190,7 +190,13 @@ async function processImage(file: string): Promise<string> {
   return url;
 }
 
-const isImporterUrl = (url: string | null) => !url || url.startsWith('/catalog/');
+/** Old starter covers from prisma/seed.ts — the studio photos replace them. */
+const SEED_COVER_URLS = new Set([
+  '/api/media/categories/cat-wear.webp',
+  '/api/media/categories/cat-play.webp',
+  '/api/media/categories/cat-feet.webp',
+]);
+const isImporterUrl = (url: string | null) => !url || url.startsWith('/catalog/') || SEED_COVER_URLS.has(url);
 
 export async function importProducts(prisma: PrismaClient) {
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
