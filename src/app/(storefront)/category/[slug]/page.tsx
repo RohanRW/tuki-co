@@ -1,11 +1,13 @@
 import { notFound } from 'next/navigation';
 import { CatalogBrowser } from '@/features/products/catalog-browser';
 import { storefrontProductQuerySchema } from '@/lib/validation/product';
+import { cachedStorefrontRead } from '@/lib/database/storefront-cache';
 import { categoryRepo } from '@/repositories/category.repo';
 import { settingsRepo } from '@/repositories/settings.repo';
 import { categoryService } from '@/services/category.service';
 import { productService } from '@/services/product.service';
 
+// Depends on the shopper's filters (search params), so it renders per request from cached data.
 export const dynamic = 'force-dynamic';
 
 export default async function CategoryPage({
@@ -16,7 +18,9 @@ export default async function CategoryPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  const category = await categoryRepo.findBySlug(slug);
+  const category = await cachedStorefrontRead(`category:${slug}`, () =>
+    categoryRepo.findBySlug(slug)
+  );
   if (!category || !category.isActive) {
     notFound();
   }

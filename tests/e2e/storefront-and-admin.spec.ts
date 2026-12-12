@@ -55,6 +55,8 @@ test.describe('Tuki & Co. Full Platform E2E', () => {
 
     await page.getByTestId('gender-tab-girl').first().click();
     await expect(page).toHaveURL(/gender=girl/);
+    // The catalog holds more girls' items than one page (12), so look across all of them.
+    await page.goto('/shop?gender=girl&limit=48');
     await expect(page.getByText('Cream Ruffle Blouse & Jeans Set').first()).toBeVisible();
 
     // Verify School Bags Boy filter, Tuki Play, and Tuki Feet categories
@@ -70,7 +72,7 @@ test.describe('Tuki & Co. Full Platform E2E', () => {
     await expect(page.getByText('Everyday Mesh Kids Sneakers').first()).toBeVisible();
 
     // 3. Navigate to Tuki Wear & Product Detail Page
-    await page.goto('/category/tuki-wear');
+    await page.goto('/category/tuki-wear?limit=48');
     await expect(page.getByText('Cream Ruffle Blouse & Jeans Set').first()).toBeVisible();
 
     await page.getByRole('link', { name: /Cream Ruffle Blouse & Jeans Set/i }).first().click();

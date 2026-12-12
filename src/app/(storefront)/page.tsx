@@ -3,7 +3,8 @@ import { HeroSlider } from '@/components/storefront/hero-slider';
 import { FeatureSplit, ProductRail } from '@/components/storefront/home-sections';
 import { contentService } from '@/services/content.service';
 
-export const dynamic = 'force-dynamic';
+// Served from the CDN and rebuilt in the background; admin edits and new orders refresh it at once.
+export const revalidate = 300;
 
 export default async function HomePage() {
   const { settings, heroSlides, sections, promoBanner, categories, newArrivals, bestSellers } =

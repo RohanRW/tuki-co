@@ -229,10 +229,12 @@ export const productService = {
   },
 
   async getDetailBySlug(slug: string) {
-    const product = await productRepo.findBySlug(slug, false);
+    // The published catalog is already cached (same filter and relations as findBySlug),
+    // so the product page needs no extra database round trip.
+    const all = await productRepo.findPublishedWithDetails();
+    const product = all.find((p) => p.slug === slug);
     if (!product) return null;
 
-    const all = await productRepo.findPublishedWithDetails();
     const related = all
       .filter(
         (p) =>
