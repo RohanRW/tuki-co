@@ -7,7 +7,8 @@ import { CartProvider } from '@/features/cart/cart-context';
 import { toCategoryTreeDTO } from '@/services/category.service';
 import { contentService } from '@/services/content.service';
 
-export const dynamic = 'force-dynamic';
+// Served from the CDN and rebuilt in the background; admin edits and new orders refresh it at once.
+export const revalidate = 300;
 
 export default async function StorefrontLayout({
   children,

@@ -1,72 +1,75 @@
-interface CacheEntry<T> {
-  value: T;
-  expiresAt: number;
-  version: number;
-}
+import { revalidateTag, unstable_cache } from 'next/cache';
+
+/**
+ * Storefront read cache.
+ *
+ * Inside the Next.js runtime, reads go through Next's shared Data Cache (`unstable_cache`). On
+ * Vercel that cache is shared by every serverless instance and region, so a cold function does not
+ * have to hit the database, and `revalidateTag` clears it everywhere at once when the admin changes
+ * something. A per-instance in-memory cache cannot do either: each instance had its own copy and an
+ * edit only cleared the instance that handled it.
+ *
+ * Outside Next.js (seed/import scripts, Vitest) the loader runs directly.
+ */
+
+export const STOREFRONT_CACHE_TAG = 'storefront';
+
+/** Safety net only: every storefront mutation already revalidates the tag immediately. */
+const DEFAULT_REVALIDATE_SECONDS = 300;
 
 const globalCache = globalThis as unknown as {
-  __tukiStorefrontCache?: Map<string, CacheEntry<unknown>>;
   __tukiStorefrontInflight?: Map<string, Promise<unknown>>;
-  __tukiStorefrontCacheVersion?: number;
 };
 
-const cacheMap =
-  globalCache.__tukiStorefrontCache ??
-  (globalCache.__tukiStorefrontCache = new Map());
 const inflightMap =
   globalCache.__tukiStorefrontInflight ??
   (globalCache.__tukiStorefrontInflight = new Map());
 
-function getVersion(): number {
-  return globalCache.__tukiStorefrontCacheVersion ?? 1;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/** The Data Cache stores JSON, so restore Prisma `DateTime` fields (createdAt, startsAt, ...). */
+function reviveDates(key: string, value: unknown): unknown {
+  if (typeof value === 'string' && key.endsWith('At') && ISO_DATE.test(value)) {
+    return new Date(value);
+  }
+  return value;
+}
+
+function insideNextRuntime(): boolean {
+  return Boolean(process.env.NEXT_RUNTIME) && !process.env.VITEST;
 }
 
 export function invalidateStorefrontCache(): void {
-  globalCache.__tukiStorefrontCacheVersion = getVersion() + 1;
-  cacheMap.clear();
+  try {
+    revalidateTag(STOREFRONT_CACHE_TAG);
+  } catch {
+    // Outside a Next.js request (CLI seed, unit tests) there is no cache to clear.
+  }
 }
 
-/**
- * High-concurrency in-memory read cache with single-flight request coalescing
- * and instant invalidation whenever storefront/catalog/order mutations run.
- */
 export async function cachedStorefrontRead<T>(
   key: string,
   loader: () => Promise<T>,
-  ttlMs = 15_000
+  revalidateSeconds = DEFAULT_REVALIDATE_SECONDS
 ): Promise<T> {
-  if (process.env.VITEST) {
+  if (!insideNextRuntime()) {
     return loader();
   }
 
-  const now = Date.now();
-  const ver = getVersion();
-  const hit = cacheMap.get(key) as CacheEntry<T> | undefined;
-  if (hit && hit.version === ver && hit.expiresAt > now) {
-    return hit.value;
-  }
+  // Coalesce identical concurrent reads on this instance into one Data Cache lookup.
+  const existing = inflightMap.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
 
-  const inflightKey = `${ver}:${key}`;
-  const existing = inflightMap.get(inflightKey) as Promise<T> | undefined;
-  if (existing) {
-    return existing;
-  }
+  const read = unstable_cache(
+    async () => JSON.stringify(await loader()),
+    ['tuki-storefront', key],
+    { tags: [STOREFRONT_CACHE_TAG], revalidate: revalidateSeconds }
+  );
 
-  const promise = loader()
-    .then((val) => {
-      if (getVersion() === ver) {
-        cacheMap.set(key, {
-          value: val,
-          expiresAt: Date.now() + ttlMs,
-          version: ver,
-        });
-      }
-      return val;
-    })
-    .finally(() => {
-      inflightMap.delete(inflightKey);
-    });
+  const promise = read()
+    .then((json) => JSON.parse(json, reviveDates) as T)
+    .finally(() => inflightMap.delete(key));
 
-  inflightMap.set(inflightKey, promise);
+  inflightMap.set(key, promise);
   return promise;
 }

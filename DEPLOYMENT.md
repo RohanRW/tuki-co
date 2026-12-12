@@ -53,6 +53,21 @@ CART_SIGNING_SECRET="<at-least-32-random-bytes>"
 NEXT_PUBLIC_SITE_URL="https://www.tukiandco.com"
 ```
 
+### Step D — Keep it fast (region + caching)
+- **Put the database and the functions in the same region, close to your shoppers.** For Bangladesh,
+  create the Neon project in **AWS Asia Pacific (Singapore)**, then in Vercel → Project → Settings →
+  Functions → Function Region choose **Singapore (sin1)**. A US-East database queried from a Singapore
+  function (or the other way round) adds ~200 ms to every uncached request.
+- Neon's free tier sleeps after 5 minutes idle; the first query then waits ~0.5–1 s for it to wake. Add
+  `&connect_timeout=15` to `DATABASE_URL` so a waking database is never reported as an error.
+- Storefront pages (home, product, about, contact, policies, checkout) are served from Vercel's CDN
+  and rebuilt in the background (ISR, `revalidate = 300`). Shop and category pages render per request
+  from Next's shared Data Cache (`src/lib/database/storefront-cache.ts`). Every admin change and every
+  order calls `revalidateStorefront()`, which clears both at once, so shoppers never wait for a
+  5-minute window to see edits or stock changes.
+- The build prerenders the home page, so `DATABASE_URL` must be set for the **Production and Preview
+  build** environments in Vercel.
+
 ## 3. Seeded Admin Credentials (Change Immediately in Production)
 - **Super Admin**: `admin@tukiandco.com` / `TukiAdmin@2026!`
 - **Store Manager**: `manager@tukiandco.com` / `TukiManager@2026!`

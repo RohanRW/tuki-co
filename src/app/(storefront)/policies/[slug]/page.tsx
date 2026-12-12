@@ -1,7 +1,15 @@
 import { notFound } from 'next/navigation';
 import { settingsRepo } from '@/repositories/settings.repo';
 
-export const dynamic = 'force-dynamic';
+// Served from the CDN and rebuilt in the background; admin edits and new orders refresh it at once.
+export const revalidate = 300;
+
+// Only these four policy pages exist; any other slug is a plain 404.
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return ['privacy', 'terms', 'shipping-returns', 'size-guide'].map((slug) => ({ slug }));
+}
 
 export default async function PolicyPage({
   params,

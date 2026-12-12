@@ -4,6 +4,7 @@ import { settingsRepo } from '@/repositories/settings.repo';
 import { categoryService } from '@/services/category.service';
 import { productService } from '@/services/product.service';
 
+// Depends on the shopper's filters (search params), so it renders per request from cached data.
 export const dynamic = 'force-dynamic';
 
 export default async function ShopPage({
