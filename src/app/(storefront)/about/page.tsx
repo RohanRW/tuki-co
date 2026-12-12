@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { settingsRepo } from '@/repositories/settings.repo';
 
-export const dynamic = 'force-dynamic';
+// Served from the CDN and rebuilt in the background; admin edits and new orders refresh it at once.
+export const revalidate = 300;
 
 export default async function AboutPage() {
   const settings = await settingsRepo.get();
