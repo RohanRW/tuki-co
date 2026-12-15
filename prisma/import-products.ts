@@ -17,6 +17,10 @@ import { buildOptionKey } from '../src/lib/database/query-helpers';
  */
 
 const SOURCE_DIR = path.resolve('all product', 'Product Catelog');
+/** Lookbook photos live next to the catalog folder; manifest entries reference them as `Looks/<file>`. */
+const PRODUCT_ROOT = path.resolve('all product');
+const sourcePath = (file: string) =>
+  file.includes('/') ? path.join(PRODUCT_ROOT, file) : path.join(SOURCE_DIR, file);
 const OUTPUT_DIR = path.resolve('public', 'catalog', 'products');
 const PUBLIC_PREFIX = '/catalog/products';
 
@@ -146,6 +150,35 @@ const CATALOG: CatalogItem[] = [
       { name: 'Black', hex: '#1F1F22', images: ['shoe_7.jpeg'] },
       { name: 'Brown', hex: '#8B7560', images: ['shoe_8.jpeg'] },
     ] },
+
+  // ---------- Homepage lookbook (photos in `all product/Looks`; see src/lib/lookbook.ts) ----------
+  { slug: 'look-a-lace-pearl-set', group: 'dress', price: 1890, gender: 'GIRL', sizes: KID_SIZES, images: ['Looks/A-D.jpg'],
+    name: 'Lace Ruffle Blouse & Pearl Bow Flare Jeans Set' },
+  { slug: 'look-a-canvas-sandals', group: 'shoe', price: 1290, gender: 'UNISEX', sizes: SMALL_SHOES, images: ['Looks/A-F.jpeg'],
+    name: 'Cream Canvas Closed-Toe Sandals' },
+  { slug: 'look-a-kitty-backpack', group: 'bag', price: 1390, gender: 'GIRL', images: ['Looks/A-B.jpeg'],
+    name: 'Kitty Gingham School Backpack' },
+
+  { slug: 'look-b-floral-peplum-set', group: 'dress', price: 1990, gender: 'GIRL', sizes: KID_SIZES, images: ['Looks/B-D.jpg'],
+    name: 'Floral Ruffle Peplum Top & Cherry Flare Jeans Set' },
+  { slug: 'look-b-leopard-sneakers', group: 'shoe', price: 1490, gender: 'UNISEX', sizes: SMALL_SHOES, images: ['Looks/B-F.jpeg'],
+    name: 'Leopard Print Strap Sneakers' },
+  { slug: 'look-b-bunny-backpack', group: 'bag', price: 1290, gender: 'GIRL', images: ['Looks/B-B.jpeg'],
+    name: 'Bunny Pom-Pom Mini Backpack' },
+
+  { slug: 'look-c-monochrome-set', group: 'dress', price: 1890, gender: 'GIRL', sizes: KID_SIZES, images: ['Looks/C-D.jpg'],
+    name: 'Ditsy Floral Bib Top & Navy Split-Hem Trousers Set' },
+  { slug: 'look-c-jewel-sandals', group: 'shoe', price: 1190, gender: 'GIRL', sizes: SMALL_SHOES, images: ['Looks/C-F.jpeg'],
+    name: 'Jewelled Flower Strap Sandals' },
+  { slug: 'look-c-unicorn-backpack', group: 'bag', price: 1590, gender: 'GIRL', images: ['Looks/C-B.jpeg'],
+    name: 'Magical Unicorn School Backpack' },
+
+  { slug: 'look-d-rainbow-fur-set', group: 'dress', price: 2190, gender: 'GIRL', sizes: KID_SIZES, images: ['Looks/D-D.jpg'],
+    name: 'Rainbow Faux-Fur Blouse & Ruffle Flare Jeans Set' },
+  { slug: 'look-d-floral-maryjanes', group: 'shoe', price: 1390, gender: 'GIRL', sizes: SMALL_SHOES, images: ['Looks/D-F.jpeg'],
+    name: 'Floral Print Bow Mary Jane Flats' },
+  { slug: 'look-d-elephant-backpack', group: 'bag', price: 1590, gender: 'GIRL', images: ['Looks/D-B.jpeg'],
+    name: 'Baby Elephant School Backpack' },
 ];
 
 /** Products removed from the catalog because they have no studio photo. */
@@ -179,7 +212,7 @@ async function processImage(file: string): Promise<string> {
   const cached = processed.get(file);
   if (cached) return cached;
   const outName = `${slugify(file.replace(/\.[^.]+$/, ''))}.webp`;
-  await sharp(path.join(SOURCE_DIR, file))
+  await sharp(sourcePath(file))
     .rotate()
     .flatten({ background: '#ffffff' })
     .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
@@ -375,6 +408,7 @@ export async function importProducts(prisma: PrismaClient) {
   );
 
   await importSiteImages(prisma);
+  await importLookPhotos();
 
   const counts = (Object.keys(GROUPS) as Group[]).map((g) => `${GROUPS[g].label}: ${CATALOG.filter((i) => i.group === g).length}`);
   console.log(`Catalog import complete — ${CATALOG.length} products (${counts.join(', ')}).`);
@@ -488,4 +522,28 @@ export async function importSiteImages(prisma: PrismaClient) {
   }
 
   console.log(changed.length ? `Site images updated: ${changed.join(', ')}.` : 'Site images: nothing to replace.');
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Lookbook photos: the front (`A1.png`) and back (`A2.png`) of each look on the homepage hero.
+ * They are page imagery, not product photos, so they are only resized to WebP here; the looks
+ * themselves are listed in src/lib/lookbook.ts.
+ * ---------------------------------------------------------------------------------------------- */
+
+const LOOK_SOURCE_DIR = path.resolve('all product', 'Looks');
+const LOOK_OUTPUT_DIR = path.resolve('public', 'catalog', 'looks');
+const LOOK_IDS = ['a', 'b', 'c', 'd'];
+
+export async function importLookPhotos() {
+  await fs.mkdir(LOOK_OUTPUT_DIR, { recursive: true });
+  for (const id of LOOK_IDS) {
+    for (const [side, suffix] of [['front', '1'], ['back', '2']] as const) {
+      await sharp(path.join(LOOK_SOURCE_DIR, `${id.toUpperCase()}${suffix}.png`))
+        .rotate()
+        .resize({ width: 1200, height: 1600, fit: 'cover', position: 'top', withoutEnlargement: true })
+        .webp({ quality: 84 })
+        .toFile(path.join(LOOK_OUTPUT_DIR, `look-${id}-${side}.webp`));
+    }
+  }
+  console.log(`Lookbook photos: ${LOOK_IDS.length * 2} written to /catalog/looks.`);
 }

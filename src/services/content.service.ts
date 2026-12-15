@@ -6,7 +6,8 @@ import { contentRepo } from '@/repositories/content.repo';
 import { productRepo } from '@/repositories/product.repo';
 import { settingsRepo } from '@/repositories/settings.repo';
 import { toCategoryTreeDTO } from './category.service';
-import { toProductCardDTO } from './product.service';
+import { LOOKS, type LookDTO } from '@/lib/lookbook';
+import { toLookItemDTO, toProductCardDTO } from './product.service';
 
 export const contentService = {
   async getStorefrontShellData() {
@@ -56,9 +57,19 @@ export const contentService = {
       .slice(0, bestSellersLimit)
       .map(toProductCardDTO);
 
+      const bySlug = new Map(allProducts.map((p) => [p.slug, p]));
+      const lookbook: LookDTO[] = LOOKS.map(({ items, ...look }) => ({
+        ...look,
+        items: items.flatMap(({ kind, slug }) => {
+          const product = bySlug.get(slug);
+          return product ? [toLookItemDTO(product, kind)] : [];
+        }),
+      })).filter((look) => look.items.length > 0);
+
       return {
         settings,
         heroSlides,
+        lookbook,
         sections,
         promoBanner: banners[0] ?? null,
         categories: mainCategories.slice(0, 3).map(toCategoryTreeDTO),

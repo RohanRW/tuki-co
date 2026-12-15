@@ -1,5 +1,6 @@
 import { countByGender, matchesGender, normalizeGender } from '@/lib/catalog';
 import { getEffectivePrice } from '@/lib/database/money';
+import type { LookItemDTO, LookItemKind } from '@/lib/lookbook';
 import { matchesSearch, normalizeSearchTerm } from '@/lib/database/query-helpers';
 import type { CreateProductInput, StorefrontProductQuery } from '@/lib/validation/product';
 import { categoryRepo } from '@/repositories/category.repo';
@@ -32,6 +33,32 @@ function mapVariant(
     effectivePrice: unitPrice,
     isDefault: v.isDefault,
     isActive: v.isActive,
+  };
+}
+
+/** A product as one piece of a homepage look: card data plus its selectable options. */
+export function toLookItemDTO(product: ProductWithRelations, kind: LookItemKind): LookItemDTO {
+  const card = toProductCardDTO(product);
+  const variants = product.variants.filter((v) => v.isActive).map((v) => mapVariant(v, product));
+  return {
+    kind,
+    productId: card.id,
+    slug: card.slug,
+    name: card.name,
+    imageUrl: card.primaryImage,
+    regularPrice: card.regularPrice,
+    effectivePrice: card.effectivePrice,
+    inStock: card.inStock,
+    defaultVariantId: card.defaultVariantId,
+    options:
+      variants.length > 1
+        ? variants.map((v) => ({
+            variantId: v.id,
+            label: [v.size, v.colorName].filter(Boolean).join(' · ') || v.sku,
+            unitPrice: v.effectivePrice,
+            available: v.stock > 0,
+          }))
+        : [],
   };
 }
 

@@ -197,6 +197,7 @@ export function StorefrontHeader({ brandName, logoUrl, categories }: StorefrontH
             onClick={openDrawer}
             aria-label="Shopping Cart"
             data-testid="open-cart-btn"
+            data-cart-anchor
             className={iconButtonClass}
           >
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.75} />

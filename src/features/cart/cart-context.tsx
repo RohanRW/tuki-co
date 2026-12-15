@@ -12,10 +12,20 @@ interface CartContextValue {
   openDrawer: () => void;
   closeDrawer: () => void;
   refreshCart: () => Promise<void>;
-  addItem: (productId: string, variantId: string, quantity?: number) => Promise<boolean>;
+  addItem: (
+    productId: string,
+    variantId: string,
+    quantity?: number,
+    options?: AddItemOptions
+  ) => Promise<boolean>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   updateShipping: (city: string) => Promise<void>;
+}
+
+export interface AddItemOptions {
+  /** Open the bag drawer after adding (default true). The lookbook animates into the bag icon instead. */
+  openDrawer?: boolean;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -47,7 +57,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   const addItem = useCallback(
-    async (productId: string, variantId: string, quantity = 1) => {
+    async (productId: string, variantId: string, quantity = 1, options?: AddItemOptions) => {
       setMutating(true);
       try {
         const res = await fetch('/api/cart/items', {
@@ -65,7 +75,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           return false;
         }
         setCart(data.cart);
-        setDrawerOpen(true);
+        if (options?.openDrawer !== false) setDrawerOpen(true);
         toast({
           title: 'Added to shopping bag',
           description: 'Your selection is saved and ready for checkout.',
