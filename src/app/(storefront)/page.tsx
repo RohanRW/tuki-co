@@ -1,17 +1,23 @@
 import { CategoryShowcase } from '@/components/storefront/category-showcase';
 import { HeroSlider } from '@/components/storefront/hero-slider';
 import { FeatureSplit, ProductRail } from '@/components/storefront/home-sections';
+import { LookbookHero } from '@/components/storefront/lookbook-hero';
 import { contentService } from '@/services/content.service';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const { settings, heroSlides, sections, promoBanner, categories, newArrivals, bestSellers } =
+  const { settings, heroSlides, lookbook, sections, promoBanner, categories, newArrivals, bestSellers } =
     await contentService.getHomepagePayload();
 
   const renderSection = (section: (typeof sections)[number]) => {
     switch (section.key) {
       case 'hero':
+        // The lookbook replaces the photo slider; the slider stays as a fallback until the
+        // lookbook products have been imported (`pnpm db:import-products`).
+        if (lookbook.length > 0) {
+          return <LookbookHero key={section.id} looks={lookbook} currencySymbol={settings.currencySymbol} />;
+        }
         return (
           <HeroSlider
             key={section.id}
