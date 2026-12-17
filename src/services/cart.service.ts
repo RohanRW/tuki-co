@@ -180,12 +180,14 @@ export const cartService = {
     quantity: number;
   }): Promise<{ token: string; cart: CartDTO }> {
     const token = params.token || generateCartToken();
-    const cart = await cartRepo.findOrCreateByToken(token);
-
-    const variant = await prisma.productVariant.findUnique({
-      where: { id: params.variantId },
-      include: { product: true },
-    });
+    // Independent reads: run them together instead of one after the other.
+    const [cart, variant] = await Promise.all([
+      cartRepo.findOrCreateByToken(token),
+      prisma.productVariant.findUnique({
+        where: { id: params.variantId },
+        include: { product: true },
+      }),
+    ]);
 
     if (
       !variant ||

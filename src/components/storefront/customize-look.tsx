@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import Image, { getImageProps } from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Variants } from 'motion/react';
 import {
@@ -23,6 +23,8 @@ import { LOOK_ITEM_LABELS, type LookDTO, type LookItemDTO } from '@/lib/lookbook
 import { cn } from '@/lib/utils';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+/** Must match the <Image sizes> of the model photo so preloads fetch exactly the file the page shows. */
+const FIGURE_SIZES = '(max-width: 640px) 90vw, 430px';
 const SWIPE_DISTANCE = 70;
 const SWIPE_VELOCITY = 450;
 
@@ -42,14 +44,16 @@ function useAddToBag() {
 
   const add = async (item: LookItemDTO, variantId: string, photo: HTMLElement | null) => {
     setStatus('adding');
+    // Start the flight at once; the request runs underneath it, so the tap feels instant.
+    const flight = flyIntoBag(photo);
     const ok = await addItem(item.productId, variantId, 1, { openDrawer: false });
     if (!ok) {
       setStatus('idle');
       return;
     }
     setStatus('added');
-    await flyIntoBag(photo);
-    setTimeout(() => setStatus('idle'), 1600);
+    await flight;
+    setTimeout(() => setStatus('idle'), 1400);
   };
 
   return { status, add };
@@ -88,12 +92,23 @@ export function CustomizeLook({
     [count]
   );
 
-  // Warm the cache for the back photo and the next look so flips and swipes never wait on the network.
+  // Warm the browser cache for the back photo and the neighbouring looks, using the same optimised
+  // URLs <Image> will request, so flips and swipes never wait on the network.
   useEffect(() => {
-    for (const src of [look.backImage, looks[(index + 1) % count]!.frontImage]) {
-      const img = new window.Image();
-      img.src = src;
-    }
+    const next = looks[(index + 1) % count]!;
+    const prev = looks[(index - 1 + count) % count]!;
+    const sources = [look.backImage, next.frontImage, prev.frontImage, next.backImage];
+    const handle = window.setTimeout(() => {
+      for (const src of sources) {
+        const { props } = getImageProps({ src, alt: '', fill: true, sizes: FIGURE_SIZES });
+        const img = new window.Image();
+        img.decoding = 'async';
+        if (props.sizes) img.sizes = props.sizes;
+        if (props.srcSet) img.srcset = props.srcSet;
+        img.src = props.src;
+      }
+    }, 150);
+    return () => window.clearTimeout(handle);
   }, [index, count, look.backImage, looks]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
@@ -127,21 +142,19 @@ export function CustomizeLook({
         subtitle={subtitle || 'Turn each look around, then pick the pieces you love — or take the whole outfit home.'}
       />
 
-      <motion.div
+      <div
         aria-roledescription="carousel"
         onKeyDown={onKeyDown}
-        className="relative isolate mt-8 overflow-hidden rounded-[28px] sm:mt-10 sm:rounded-[36px]"
-        animate={{ backgroundColor: look.accent }}
-        transition={{ duration: 0.8, ease: 'easeOut' }}
+        className="relative isolate mt-8 overflow-hidden rounded-[28px] transition-colors duration-700 ease-out sm:mt-10 sm:rounded-[36px]"
         style={{ backgroundColor: look.accent }}
       >
-        {/* Atmosphere: soft light blooms */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-24 -top-24 h-[420px] w-[420px] rounded-full bg-white/60 blur-3xl" />
-          <div className="absolute -bottom-32 right-[-10%] h-[460px] w-[460px] rounded-full bg-white/50 blur-3xl" />
-        </div>
+        {/* Atmosphere: soft light blooms (plain gradients: no blur filters to repaint on every swipe) */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(420px_circle_at_0%_0%,rgba(255,255,255,0.55),transparent_70%),radial-gradient(480px_circle_at_100%_100%,rgba(255,255,255,0.45),transparent_70%)]"
+        />
 
-        <div className="grid items-center gap-6 px-4 pb-4 pt-6 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:pt-12">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 pb-6 pt-6 sm:px-8 sm:pb-10 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:py-12">
           {/* ---------------------------------- Left: the model ---------------------------------- */}
           <div className="relative mx-auto w-full max-w-[340px] min-[420px]:max-w-[370px] sm:max-w-[400px] lg:max-w-[430px]">
             <div className="relative aspect-[3/4] w-full" style={{ perspective: 1800 }}>
@@ -150,11 +163,10 @@ export function CustomizeLook({
                 aria-hidden
                 className="absolute inset-x-[6%] top-[8%] bottom-[10%] rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.85),rgba(255,255,255,0.35)_55%,transparent)]"
               />
-              <motion.div
+              <div
                 aria-hidden
-                className="absolute bottom-[2.2%] left-1/2 h-[5.5%] w-[46%] -translate-x-1/2 rounded-[50%] blur-md"
-                animate={{ backgroundColor: look.accentInk, opacity: 0.32 }}
-                transition={{ duration: 0.8 }}
+                className="absolute bottom-[2.2%] left-1/2 h-[5.5%] w-[46%] -translate-x-1/2 rounded-[50%] opacity-30 transition-colors duration-700"
+                style={{ background: `radial-gradient(closest-side, ${look.accentInk}, transparent)` }}
               />
 
               <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -172,7 +184,7 @@ export function CustomizeLook({
                   onDragStart={() => (dragged.current = true)}
                   onDragEnd={onDragEnd}
                   whileDrag={{ cursor: 'grabbing' }}
-                  className="absolute inset-0 cursor-grab"
+                  className="absolute inset-0 cursor-grab will-change-transform"
                   style={{ touchAction: 'pan-y' }}
                 >
                   <div
@@ -216,7 +228,7 @@ export function CustomizeLook({
             <button
               type="button"
               onClick={() => setFlipped((f) => !f)}
-              className="group relative mx-auto mt-3 flex items-center gap-1.5 rounded-full bg-white/70 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink shadow-[0_6px_18px_-10px_rgba(38,35,32,0.4)] backdrop-blur-sm transition hover:bg-white"
+              className="group relative mx-auto mt-3 flex items-center gap-1.5 rounded-full bg-white/70 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink shadow-[0_6px_18px_-10px_rgba(38,35,32,0.4)] transition hover:bg-white"
             >
               <RotateCcw className="h-3.5 w-3.5 transition-transform duration-500 group-hover:-rotate-180" strokeWidth={2} />
               {flipped ? 'See the front' : 'Turn around'}
@@ -265,13 +277,13 @@ export function CustomizeLook({
                 </ul>
               </motion.div>
             </AnimatePresence>
+
+            {extras.length > 0 && (
+              <TukiPlus items={extras} accent={look.accent} accentInk={look.accentInk} currencySymbol={currencySymbol} />
+            )}
           </div>
         </div>
-
-        {extras.length > 0 && (
-          <TukiPlus items={extras} accent={look.accent} accentInk={look.accentInk} currencySymbol={currencySymbol} />
-        )}
-      </motion.div>
+      </div>
     </section>
   );
 }
@@ -300,8 +312,8 @@ function FigureFace({
         fill
         draggable={false}
         priority={priority}
-        sizes="(max-width: 640px) 90vw, 430px"
-        className="pointer-events-none select-none object-contain object-bottom drop-shadow-[0_18px_22px_rgba(38,35,32,0.16)] transition-transform duration-500 group-hover:scale-[1.015]"
+        sizes={FIGURE_SIZES}
+        className="pointer-events-none select-none object-contain object-bottom"
       />
     </div>
   );
@@ -315,7 +327,7 @@ function StageArrow({ side, onClick }: { side: 'left' | 'right'; onClick: () => 
       onClick={onClick}
       aria-label={side === 'left' ? 'Previous look' : 'Next look'}
       className={cn(
-        'absolute top-1/2 z-30 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-ink shadow-[0_8px_24px_-8px_rgba(38,35,32,0.35)] backdrop-blur transition hover:scale-105 hover:bg-white active:scale-95',
+        'absolute top-1/2 z-30 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink shadow-[0_8px_24px_-8px_rgba(38,35,32,0.35)] transition hover:scale-105 hover:bg-white active:scale-95',
         side === 'left' ? 'left-0 sm:-left-4' : 'right-0 sm:-right-4'
       )}
     >
@@ -367,7 +379,7 @@ function LookItemCard({
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.5, delay: 0.08 + order * 0.08, ease: EASE, layout: { duration: 0.4, ease: EASE } }}
       className={cn(
-        'overflow-hidden rounded-[22px] bg-white/75 ring-1 ring-white backdrop-blur-md transition-shadow duration-300',
+        'overflow-hidden rounded-[22px] bg-white/80 ring-1 ring-white transition-shadow duration-300',
         open ? 'shadow-[0_24px_50px_-24px_rgba(38,35,32,0.45)]' : 'shadow-[0_6px_20px_-14px_rgba(38,35,32,0.35)] hover:bg-white/90'
       )}
     >
@@ -516,30 +528,52 @@ function TukiPlus({
   accentInk: string;
   currencySymbol: string;
 }) {
+  const rowRef = useRef<HTMLUListElement>(null);
+  const scrollRow = (dir: number) => {
+    const row = rowRef.current;
+    if (!row) return;
+    const card = row.querySelector('li');
+    const step = card ? card.getBoundingClientRect().width + 12 : 160;
+    row.scrollBy({ left: dir * step * 2, behavior: 'smooth' });
+  };
+
   return (
-    <div className="px-4 pb-6 pt-6 sm:px-8 sm:pb-10 lg:px-12">
+    <div className="mt-8 lg:mt-9">
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: accentInk }}>
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
             Tuki Plus
           </p>
-          <p className="mt-1 font-serif text-xl italic text-ink sm:text-2xl">Little extras to finish the look</p>
+          <p className="mt-1 font-serif text-xl italic text-ink">Little extras to finish the look</p>
         </div>
-        <Link
-          href="/shop"
-          className="hidden shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink/70 transition hover:text-ink sm:inline-flex"
-        >
-          Shop all <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </Link>
+        <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+          <button
+            type="button"
+            onClick={() => scrollRow(-1)}
+            aria-label="Scroll Tuki Plus left"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 text-ink ring-1 ring-white transition hover:bg-white"
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollRow(1)}
+            aria-label="Scroll Tuki Plus right"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/70 text-ink ring-1 ring-white transition hover:bg-white"
+          >
+            <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
       </div>
 
       <motion.ul
+        ref={rowRef}
         variants={plusList}
         initial="hidden"
         whileInView="shown"
         viewport={{ once: true, amount: 0.15 }}
-        className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-8 sm:scroll-px-8 sm:gap-4 sm:px-8 lg:-mx-12 lg:scroll-px-12 lg:px-12"
+        className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0"
       >
         {items.map((item) => (
           <TukiPlusCard key={item.slug} item={item} accent={accent} currencySymbol={currencySymbol} />
@@ -557,8 +591,8 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
   const onSale = item.regularPrice > item.effectivePrice;
 
   return (
-    <motion.li variants={plusCard} className="group relative flex w-[156px] shrink-0 snap-start sm:w-[184px]">
-      <div className="relative flex w-full flex-col overflow-hidden rounded-[22px] bg-white/35 p-2.5 ring-1 ring-white/70 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/50 hover:shadow-[0_22px_40px_-24px_rgba(38,35,32,0.5)]">
+    <motion.li variants={plusCard} className="group relative flex w-[148px] shrink-0 snap-start sm:w-[156px]">
+      <div className="relative flex w-full flex-col overflow-hidden rounded-[20px] bg-white/40 p-2 ring-1 ring-white/70 transition-all duration-300 hover:-translate-y-1 hover:bg-white/50 hover:shadow-[0_22px_40px_-24px_rgba(38,35,32,0.5)]">
         <Link href={`/products/${item.slug}`} className="block" aria-label={item.name}>
           {/* A window in the look's colour: the photo's white backdrop multiplies into it, so the product looks cut out. */}
           <span
@@ -571,7 +605,7 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
                 src={item.imageUrl}
                 alt={item.name}
                 fill
-                sizes="184px"
+                sizes="160px"
                 className="object-contain p-2 mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
               />
             )}

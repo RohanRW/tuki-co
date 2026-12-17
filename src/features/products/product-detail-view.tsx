@@ -119,9 +119,11 @@ export function ProductDetailView({
   const handleAddToCart = async () => {
     if (!selectedVariant || maxStock <= 0 || priceOnRequest) return;
     const safeQty = Math.min(Math.max(1, quantity), maxStock);
-    // The photo flies into the header bag instead of opening the drawer.
-    const ok = await addItem(product.id, selectedVariant.id, safeQty, { openDrawer: false });
-    if (ok) await flyIntoBag(mainImageRef.current);
+    // The photo flies into the header bag (instead of opening the drawer) as soon as the shopper
+    // taps; the request runs underneath the animation.
+    const flight = flyIntoBag(mainImageRef.current);
+    await addItem(product.id, selectedVariant.id, safeQty, { openDrawer: false });
+    await flight;
   };
 
   const sizeGuideContent = product.sizeGuide || defaultSizeGuide || null;

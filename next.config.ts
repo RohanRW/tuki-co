@@ -15,7 +15,10 @@ const nextConfig: NextConfig = {
     '/api/media/[...key]': ['./public/uploads/**/*'],
   },
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // WebP only: AVIF takes seconds to encode on a photo's first request, which shoppers felt as lag.
+    formats: ['image/webp'],
+    // Catalog photos rarely change; keep optimised copies for a week instead of re-encoding every minute.
+    minimumCacheTTL: 60 * 60 * 24 * 7,
     localPatterns: [
       {
         pathname: '/catalog/**',
