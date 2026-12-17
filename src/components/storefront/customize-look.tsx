@@ -144,23 +144,6 @@ export function CustomizeLook({
         <div className="grid items-center gap-6 px-4 pb-4 pt-6 sm:px-8 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:pt-12">
           {/* ---------------------------------- Left: the model ---------------------------------- */}
           <div className="relative mx-auto w-full max-w-[340px] min-[420px]:max-w-[370px] sm:max-w-[400px] lg:max-w-[430px]">
-            {/* The look's letter, set large behind the model */}
-            <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={look.id}
-                  initial={{ opacity: 0, y: 40 }}
-                  animate={{ opacity: 0.14, y: 0 }}
-                  exit={{ opacity: 0, y: -30 }}
-                  transition={{ duration: 0.7, ease: EASE }}
-                  className="block select-none font-serif text-[78vw] font-medium italic leading-none sm:text-[420px] lg:text-[460px]"
-                  style={{ color: look.accentInk }}
-                >
-                  {look.code}
-                </motion.span>
-              </AnimatePresence>
-            </div>
-
             <div className="relative aspect-[3/4] w-full" style={{ perspective: 1800 }}>
               {/* Halo and floor shadow: the cut-out model stands in the light, no card behind it */}
               <div
@@ -247,14 +230,6 @@ export function CustomizeLook({
 
           {/* ---------------------------------- Right: shop the look ---------------------------------- */}
           <div className="relative mx-auto w-full max-w-[520px] lg:mx-0">
-            <p className="flex flex-wrap items-center gap-x-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink/60">
-              <span style={{ color: look.accentInk }}>Look {look.code}</span>
-              <span aria-hidden className="h-1 w-1 rounded-full bg-ink/30" />
-              <span className="tabular-nums">
-                {String(index + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
-              </span>
-            </p>
-
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={look.id}
@@ -263,18 +238,15 @@ export function CustomizeLook({
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.45, ease: EASE }}
               >
-                <h3 className="mt-3 font-serif text-[40px] font-medium italic leading-[1.02] text-ink sm:text-[52px] lg:text-[58px]">
+                <h3 className="font-serif text-[40px] font-medium italic leading-[1.02] text-ink sm:text-[52px] lg:text-[58px]">
                   {look.title}
                 </h3>
-                <p className="mt-3 max-w-md font-serif text-base italic leading-relaxed text-ink/70 sm:text-lg">
-                  {look.tagline}
-                </p>
 
                 <div className="mt-6 flex items-baseline justify-between gap-3">
                   <h4 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink">Shop the look</h4>
                   <span className="text-xs text-ink/60">
                     {look.items.length} {look.items.length === 1 ? 'piece' : 'pieces'} ·{' '}
-                    <span className="font-semibold text-ink">{formatBdt(lookTotal, currencySymbol)}</span>
+                    <span className="font-semibold tabular-nums text-ink">{formatBdt(lookTotal, currencySymbol)}</span>
                   </span>
                 </div>
 
@@ -414,7 +386,7 @@ function LookItemCard({
           <span className="block text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: accentInk }}>
             {LOOK_ITEM_LABELS[item.kind]}
           </span>
-          <span className="mt-1 line-clamp-2 block text-sm font-medium leading-snug text-ink sm:text-[15px]">{item.name}</span>
+          <span className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-ink sm:text-[15px]">{item.name}</span>
           {!open && <span className="mt-1 block text-xs text-ink/50">Tap to see price</span>}
           <AnimatePresence initial={false}>
             {open && (
@@ -423,9 +395,9 @@ function LookItemCard({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.35, delay: 0.1 }}
-                className="mt-2 flex items-baseline gap-2"
+                className="mt-2 flex items-baseline gap-2 tabular-nums [font-variant-numeric:lining-nums_tabular-nums]"
               >
-                <span className="font-serif text-2xl font-medium text-ink">{formatBdt(price, currencySymbol)}</span>
+                <span className="font-sans text-xl font-semibold tracking-tight text-ink">{formatBdt(price, currencySymbol)}</span>
                 {onSale && <span className="text-sm text-ink/45 line-through">{formatBdt(item.regularPrice, currencySymbol)}</span>}
               </motion.span>
             )}
@@ -585,8 +557,8 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
   const onSale = item.regularPrice > item.effectivePrice;
 
   return (
-    <motion.li variants={plusCard} className="group relative w-[156px] shrink-0 snap-start sm:w-[184px]">
-      <div className="relative overflow-hidden rounded-[22px] bg-white/35 p-2.5 ring-1 ring-white/70 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/50 hover:shadow-[0_22px_40px_-24px_rgba(38,35,32,0.5)]">
+    <motion.li variants={plusCard} className="group relative flex w-[156px] shrink-0 snap-start sm:w-[184px]">
+      <div className="relative flex w-full flex-col overflow-hidden rounded-[22px] bg-white/35 p-2.5 ring-1 ring-white/70 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/50 hover:shadow-[0_22px_40px_-24px_rgba(38,35,32,0.5)]">
         <Link href={`/products/${item.slug}`} className="block" aria-label={item.name}>
           {/* A window in the look's colour: the photo's white backdrop multiplies into it, so the product looks cut out. */}
           <span
@@ -604,10 +576,10 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
               />
             )}
           </span>
-          <span className="mt-2 line-clamp-1 block px-1 text-[13px] font-medium text-ink">{item.name}</span>
+          <span className="mt-2 line-clamp-2 min-h-[2.6em] px-1 text-[13px] font-medium leading-[1.3] text-ink">{item.name}</span>
         </Link>
-        <div className="mt-1 flex items-center justify-between gap-2 px-1">
-          <span className="text-[13px] font-semibold text-ink">
+        <div className="mt-auto flex items-center justify-between gap-2 px-1 pt-1.5">
+          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-ink">
             {formatBdt(item.effectivePrice, currencySymbol)}
             {onSale && (
               <span className="ml-1.5 text-[11px] font-normal text-ink/45 line-through">{formatBdt(item.regularPrice, currencySymbol)}</span>
