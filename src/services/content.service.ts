@@ -6,7 +6,7 @@ import { contentRepo } from '@/repositories/content.repo';
 import { productRepo } from '@/repositories/product.repo';
 import { settingsRepo } from '@/repositories/settings.repo';
 import { toCategoryTreeDTO } from './category.service';
-import { LOOKS, type LookDTO } from '@/lib/lookbook';
+import { LOOKS, TUKI_PLUS_LIMIT, type LookDTO, type LookItemDTO } from '@/lib/lookbook';
 import { toLookItemDTO, toProductCardDTO } from './product.service';
 
 export const contentService = {
@@ -66,10 +66,21 @@ export const contentService = {
         }),
       })).filter((look) => look.items.length > 0);
 
+      // Tuki Plus: small extras under the looks — toys first, then anything else not worn in a look.
+      const lookSlugs = new Set(LOOKS.flatMap((look) => look.items.map((item) => item.slug)));
+      const extras = allProducts.filter((p) => !lookSlugs.has(p.slug) && p.images.length > 0);
+      const isPlay = (p: (typeof allProducts)[number]) =>
+        (p.category.parent?.slug ?? p.category.slug) === 'tuki-play';
+      const tukiPlus: LookItemDTO[] = [...extras.filter(isPlay), ...extras.filter((p) => !isPlay(p))]
+        .map((p) => toLookItemDTO(p, 'extra'))
+        .filter((item) => item.inStock)
+        .slice(0, TUKI_PLUS_LIMIT);
+
       return {
         settings,
         heroSlides,
         lookbook,
+        tukiPlus,
         sections,
         promoBanner: banners[0] ?? null,
         categories: mainCategories.slice(0, 3).map(toCategoryTreeDTO),

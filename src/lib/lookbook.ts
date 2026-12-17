@@ -5,14 +5,15 @@
  * left out of its look, and a look with no products left is skipped.
  */
 
-export type LookItemKind = 'outfit' | 'shoes' | 'bag';
+/** `extra` marks the Tuki Plus add-ons shown under the looks. */
+export type LookItemKind = 'outfit' | 'shoes' | 'bag' | 'extra';
 
 export interface LookDefinition {
   id: string;
   code: string;
   title: string;
   tagline: string;
-  /** Soft background tint behind the photo stage. */
+  /** Soft background tint behind the stage. */
   accent: string;
   /** Stronger shade of the same tint for small details. */
   accentInk: string;
@@ -88,7 +89,11 @@ export const LOOK_ITEM_LABELS: Record<LookItemKind, string> = {
   outfit: 'The Outfit',
   shoes: 'The Shoes',
   bag: 'The Bag',
+  extra: 'Tuki Plus',
 };
+
+/** How many Tuki Plus add-ons to show under the looks. */
+export const TUKI_PLUS_LIMIT = 8;
 
 export interface LookItemOption {
   variantId: string;

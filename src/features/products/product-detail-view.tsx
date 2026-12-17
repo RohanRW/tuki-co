@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, Maximize2, Ruler, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useCart } from '@/features/cart/cart-context';
 import { genderLabel } from '@/lib/catalog';
+import { flyIntoBag } from '@/lib/fly-to-bag';
 import { formatBdt } from '@/lib/database/money';
 import { cn } from '@/lib/utils';
 import type { ProductCardDTO, ProductDetailDTO } from '@/types/domain';
@@ -51,6 +52,7 @@ export function ProductDetailView({
   const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number } | null>(null);
   const [zoomModalOpen, setZoomModalOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const mainImageRef = useRef<HTMLImageElement>(null);
 
   const selectedVariant = useMemo(
     () => findMatchingVariant(product.variants, selectedSize, selectedColor),
@@ -117,7 +119,9 @@ export function ProductDetailView({
   const handleAddToCart = async () => {
     if (!selectedVariant || maxStock <= 0 || priceOnRequest) return;
     const safeQty = Math.min(Math.max(1, quantity), maxStock);
-    await addItem(product.id, selectedVariant.id, safeQty);
+    // The photo flies into the header bag instead of opening the drawer.
+    const ok = await addItem(product.id, selectedVariant.id, safeQty, { openDrawer: false });
+    if (ok) await flyIntoBag(mainImageRef.current);
   };
 
   const sizeGuideContent = product.sizeGuide || defaultSizeGuide || null;
@@ -159,6 +163,7 @@ export function ProductDetailView({
           >
             {activeImage ? (
               <Image
+                ref={mainImageRef}
                 src={activeImage.url}
                 alt={activeImage.altText}
                 fill

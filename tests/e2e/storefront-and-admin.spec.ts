@@ -84,7 +84,7 @@ test.describe('Tuki & Co. Full Platform E2E', () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-pdp.png') });
 
     await page.getByTestId('add-to-cart-btn').click();
-    await expect(page.getByRole('dialog', { name: 'Shopping Bag' })).toBeVisible();
+    // The product photo flies into the header bag (no drawer); the badge confirms the add.
     await expect(page.getByTestId('cart-badge')).toHaveText('1');
 
     await page.reload();
