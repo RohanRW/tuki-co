@@ -129,8 +129,6 @@ export function CustomizeLook({
     if (e.key === 'ArrowLeft') go(-1);
   };
 
-  const lookTotal = look.items.reduce((sum, item) => sum + item.effectivePrice, 0);
-
   return (
     <section
       id="customize-your-look"
@@ -154,7 +152,7 @@ export function CustomizeLook({
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(420px_circle_at_0%_0%,rgba(255,255,255,0.55),transparent_70%),radial-gradient(480px_circle_at_100%_100%,rgba(255,255,255,0.45),transparent_70%)]"
         />
 
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 pb-6 pt-6 sm:px-8 sm:pb-10 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:py-12">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:items-stretch px-4 pb-6 pt-6 sm:px-8 sm:pb-10 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:px-12 lg:py-12">
           {/* ---------------------------------- Left: the model ---------------------------------- */}
           <div className="relative mx-auto w-full max-w-[340px] min-[420px]:max-w-[370px] sm:max-w-[400px] lg:max-w-[430px]">
             <div className="relative aspect-[3/4] w-full" style={{ perspective: 1800 }}>
@@ -241,7 +239,7 @@ export function CustomizeLook({
           </div>
 
           {/* ---------------------------------- Right: shop the look ---------------------------------- */}
-          <div className="relative mx-auto w-full max-w-[520px] lg:mx-0">
+          <div className="relative mx-auto flex w-full max-w-[520px] flex-col lg:mx-0">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={look.id}
@@ -250,19 +248,7 @@ export function CustomizeLook({
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.45, ease: EASE }}
               >
-                <h3 className="font-serif text-[40px] font-medium italic leading-[1.02] text-ink sm:text-[52px] lg:text-[58px]">
-                  {look.title}
-                </h3>
-
-                <div className="mt-6 flex items-baseline justify-between gap-3">
-                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink">Shop the look</h4>
-                  <span className="text-xs text-ink/60">
-                    {look.items.length} {look.items.length === 1 ? 'piece' : 'pieces'} ·{' '}
-                    <span className="font-semibold tabular-nums text-ink">{formatBdt(lookTotal, currencySymbol)}</span>
-                  </span>
-                </div>
-
-                <ul className="mt-3 space-y-2.5" data-look-panel>
+                <ul className="space-y-2.5" data-look-panel aria-label={`Shop the look: ${look.title}`}>
                   {look.items.map((item, i) => (
                     <LookItemCard
                       key={item.slug}
@@ -538,7 +524,7 @@ function TukiPlus({
   };
 
   return (
-    <div className="mt-8 lg:mt-9">
+    <div className="mt-8 flex flex-col lg:min-h-0 lg:flex-1">
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: accentInk }}>
@@ -573,7 +559,7 @@ function TukiPlus({
         initial="hidden"
         whileInView="shown"
         viewport={{ once: true, amount: 0.15 }}
-        className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0"
+        className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0 lg:flex-1 lg:pb-0"
       >
         {items.map((item) => (
           <TukiPlusCard key={item.slug} item={item} accent={accent} currencySymbol={currencySymbol} />
@@ -593,11 +579,11 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
   return (
     <motion.li variants={plusCard} className="group relative flex w-[148px] shrink-0 snap-start sm:w-[156px]">
       <div className="relative flex w-full flex-col overflow-hidden rounded-[20px] bg-white/40 p-2 ring-1 ring-white/70 transition-all duration-300 hover:-translate-y-1 hover:bg-white/50 hover:shadow-[0_22px_40px_-24px_rgba(38,35,32,0.5)]">
-        <Link href={`/products/${item.slug}`} className="block" aria-label={item.name}>
+        <Link href={`/products/${item.slug}`} className="flex flex-1 flex-col" aria-label={item.name}>
           {/* A window in the look's colour: the photo's white backdrop multiplies into it, so the product looks cut out. */}
           <span
             ref={photoRef}
-            className="relative isolate block aspect-square w-full overflow-hidden rounded-2xl transition-colors duration-700"
+            className="relative isolate block aspect-square w-full overflow-hidden rounded-2xl transition-colors duration-700 lg:aspect-auto lg:min-h-[88px] lg:flex-1"
             style={{ backgroundColor: accent }}
           >
             {item.imageUrl && (
@@ -612,7 +598,7 @@ function TukiPlusCard({ item, accent, currencySymbol }: { item: LookItemDTO; acc
           </span>
           <span className="mt-2 line-clamp-2 min-h-[2.6em] px-1 text-[13px] font-medium leading-[1.3] text-ink">{item.name}</span>
         </Link>
-        <div className="mt-auto flex items-center justify-between gap-2 px-1 pt-1.5">
+        <div className="flex items-center justify-between gap-2 px-1 pt-1.5">
           <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-ink">
             {formatBdt(item.effectivePrice, currencySymbol)}
             {onSale && (
